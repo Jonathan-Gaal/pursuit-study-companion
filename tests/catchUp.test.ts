@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { catchUpDays } from "../src/history/catchUp.js";
 import {
+  CurriculumCohortMismatchError,
   CurriculumUnavailableError,
   PursuitReadError,
 } from "../src/pursuit/errors.js";
@@ -155,3 +156,44 @@ it("scans far enough beyond Oct 8 to discover missed days whose IDs are more tha
   expect(save).toHaveBeenCalledTimes(1);
   expect(save.mock.calls[0]![0].date).toBe("2026-10-13");
 });
+
+it.each([true, false])(
+  "recovers old and recent gaps with or without saved history (%s)",
+  async (hasHistory) => {
+    const previousCohort = "L1 - July 2026";
+    const recent = { date: "2026-10-12", dayId: 1640, cohort };
+    const curriculum = new Map([
+      [1600, { ...lesson(1600, "2026-08-27"), cohort: previousCohort }],
+      [1639, lesson(1639, "2026-10-08")],
+      [1640, lesson(1640, recent.date)],
+      [1644, lesson(1644, "2026-10-15")],
+      [1645, lesson(1645, "2026-10-19")],
+    ]);
+    const saved: Day[] = [];
+    const result = await catchUpDays({
+      today: "2026-10-15",
+      anchors: hasHistory ? [recent] : [],
+      configuredCohort: cohort,
+      historical: {
+        dayIds: [1640],
+        cohorts: [previousCohort],
+        firstDayId: 1600,
+      },
+      load: async (selection) => {
+        const day = curriculum.get(selection.dayId);
+        if (!day) throw new CurriculumUnavailableError(404);
+        if (day.cohort !== selection.cohort)
+          throw new CurriculumCohortMismatchError(day.cohort!);
+        return day;
+      },
+      save: async (day) => {
+        saved.push(day);
+      },
+      progress: vi.fn(),
+    });
+    expect(saved.map((day) => day.dayId)).toEqual(
+      hasHistory ? [1644, 1600, 1639] : [1640, 1644, 1600, 1639],
+    );
+    expect(result.limited).toBe(false);
+  },
+);

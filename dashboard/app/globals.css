@@ -855,6 +855,83 @@ pre {
   margin-top: 8px;
 }
 
+.day-calendar {
+  margin: 6px 0 18px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 12px;
+}
+.day-calendar-controls,
+.day-calendar-grid {
+  display: grid;
+  gap: 3px;
+}
+.day-calendar-controls {
+  grid-template-columns: 26px minmax(0, 1fr) 26px;
+  margin-bottom: 7px;
+}
+.day-calendar-controls select {
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+}
+.day-calendar-controls select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.day-calendar-grid {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+}
+.day-calendar-weekday {
+  padding: 4px 0;
+  color: var(--muted);
+}
+.day-calendar button {
+  min-width: 0;
+  min-height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.day-calendar-controls button {
+  font-size: 18px;
+  line-height: 1;
+}
+.day-calendar-grid button:not(:disabled) {
+  background: #eeedff;
+  color: #4338ca;
+  font-weight: 700;
+}
+.day-calendar button:disabled {
+  background: transparent;
+  cursor: default;
+}
+.day-calendar-grid button[aria-current="date"] {
+  border-color: var(--accent);
+}
+.day-calendar-grid button[aria-pressed="true"]:not(:disabled) {
+  background: var(--accent);
+  color: white;
+}
+.day-calendar-grid button:not(:disabled):hover {
+  border-color: var(--accent);
+}
+@media (max-width: 720px) {
+  .day-calendar {
+    max-width: 360px;
+  }
+  .day-calendar button {
+    min-height: 36px;
+  }
+}
+
 .day-sort {
   display: block;
   width: calc(100% - 24px);
@@ -1074,7 +1151,8 @@ button.deliverable-indicator:hover,
   gap: 8px;
   font-weight: 600;
 }
-.study-form input {
+.study-form input,
+.study-form select {
   padding: 12px;
   border-radius: 8px;
   border: 1px solid var(--line);
@@ -1250,4 +1328,78 @@ button.deliverable-indicator:hover,
   margin-top: 4px;
   font-size: 18px;
   letter-spacing: -0.3px;
+}
+
+/* Language controls stay available on narrow screens and in the native wrapper. */
+.language-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--border, #334155);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: system-ui, sans-serif;
+}
+.language-bar label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.language-bar select {
+  max-width: 13rem;
+  padding: 0.35rem;
+  color: inherit;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.language-bar small {
+  font-size: 0.75rem;
+  max-width: 50rem;
+}
+.language-bar button {
+  padding: 0.4rem 0.7rem;
+}
+
+.study-next {
+  margin: 0 0 24px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+}
+.study-next h2 {
+  margin: 0 0 16px;
+  font-size: 20px;
+}
+.study-next-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 16px;
+}
+.study-next-grid > section {
+  padding: 14px;
+  min-width: 0;
+  border: 1px solid #e5e5ee;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.study-next h3,
+.study-next p,
+.study-next ul {
+  margin: 0 0 8px;
+}
+.study-next ul {
+  padding-inline-start: 20px;
+}
+.study-next li + li {
+  margin-top: 6px;
+}
+.study-next small {
+  display: block;
+}
+.study-next > button {
+  margin-top: 12px;
 }

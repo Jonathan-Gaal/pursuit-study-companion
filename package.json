@@ -1,6 +1,6 @@
 {
   "name": "pursuit-study-companion",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node --import tsx src/start.ts",
+    "install:shortcut": "node scripts/install-shortcut.mjs",
     "dev": "node --import tsx src/dashboard/server.ts --dev",
     "daily": "node --import tsx src/cli.ts",
     "preflight": "node --import tsx src/preflightCommand.ts",
@@ -22,7 +23,8 @@
     "start:browser": "node --import tsx src/start.ts --browser",
     "release:prepare": "node --import tsx scripts/prepare-release.ts",
     "release:check": "node scripts/check-release.mjs",
-    "release:tag": "node scripts/tag-release.mjs"
+    "release:tag": "node scripts/tag-release.mjs",
+    "desktop:package": "node scripts/package-desktop.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -34,7 +36,7 @@
     "@types/react-dom": "^19.3.0"
   },
   "dependencies": {
-    "next": "16.4.3",
+    "next": "16.4.6",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-markdown": "^10.1.0"

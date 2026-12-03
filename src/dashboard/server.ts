@@ -1,3 +1,4 @@
+import { bundled, dataRoot, projectRoot } from "../config/index.js";
 import { DashboardAuth } from "./auth.js";
 import { DashboardCatchUp } from "./catchUp.js";
 import { createServer } from "node:http";
@@ -36,7 +37,7 @@ import { UpdateService } from "../updates/service.js";
 const next = createRequire(import.meta.url)("next") as (
   options: NextServerOptions & NextBundlerOptions,
 ) => NextServer;
-const root = resolve(process.cwd());
+const root = bundled ? dataRoot : resolve(process.cwd());
 await loadLocalEnvironment();
 const port = Number(process.env.PURSUIT_DASHBOARD_PORT ?? "4782");
 if (!Number.isInteger(port) || port < 1 || port > 65535)
@@ -53,13 +54,19 @@ const dev = process.argv.includes("--dev");
 const app = next({
   dev,
   webpack: true,
-  dir: resolve(root, "dashboard"),
+  dir: resolve(bundled ? projectRoot : root, "dashboard"),
   hostname: "127.0.0.1",
   port,
 });
 await app.prepare();
 const handle = app.getRequestHandler();
-const updates = new UpdateService(root);
+const updates = new UpdateService(
+  bundled ? projectRoot : root,
+  undefined,
+  undefined,
+  undefined,
+  bundled,
+);
 void updates.check(); // Opening the app checks upstream, but never applies code automatically.
 const updateTimer = setInterval(() => updates.poll(), 60_000);
 updateTimer.unref();
@@ -105,15 +112,19 @@ async function study(
         root,
         dryRun: true as const,
         mode: fixture ? ("fixture" as const) : ("live" as const),
-        fixturePath: resolve(root, "fixtures/presentation-day.json"),
+        fixturePath: resolve(
+          bundled ? projectRoot : root,
+          "fixtures/presentation-day.json",
+        ),
       };
       const reader = fixture
         ? undefined
         : explicitId !== undefined && cohort
           ? new LivePursuitClient(undefined, { dayId: explicitId, cohort })
           : date &&
-              date !==
-                localCalendarDate(new Date(), process.env.PURSUIT_TIME_ZONE)
+              (history.day(date)?.source === "live" ||
+                date !==
+                  localCalendarDate(new Date(), process.env.PURSUIT_TIME_ZONE))
             ? { loadDay: () => loadSavedLiveDay(root, history, date) }
             : undefined;
       const result = await dailyRun(config, reader);
@@ -170,7 +181,14 @@ const server = createServer(async (req, res) => {
         return;
       }
       try {
-        json(200, await saveSettings(root, await readDashboardJson(req)));
+        const previousToken = process.env.PURSUIT_TOKEN;
+        const settings = await saveSettings(root, await readDashboardJson(req));
+        if (
+          settings.tokenConfigured &&
+          process.env.PURSUIT_TOKEN !== previousToken
+        )
+          void catchUp.request(true);
+        json(200, settings);
       } catch {
         json(400, {
           error:
@@ -192,6 +210,12 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method === "POST" && url.pathname === "/api/updates/apply") {
+      if (bundled) {
+        json(409, {
+          error: "Install the new desktop download from App updates.",
+        });
+        return;
+      }
       if (dev || (await busy())) {
         json(409, {
           error:
@@ -361,7 +385,9 @@ const server = createServer(async (req, res) => {
         process.platform === "darwin"
           ? async () => {
               await promisify(execFile)("/usr/bin/open", [
-                resolve(root, "Pursuit Study Companion.app"),
+                bundled
+                  ? resolve(projectRoot, "../../..")
+                  : resolve(root, "Pursuit Study Companion.app"),
                 "--args",
                 "--sign-in",
               ]);

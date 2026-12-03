@@ -18,12 +18,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var serverProcess: Process?
     private var readinessTimer: Timer?
     private var attempts = 0
+    private var interactionTimer: Timer?
     private var signInWindow: NSWindow?
     private var signInView: WKWebView?
     private var savingToken = false
     private var signInOnReady = ProcessInfo.processInfo.arguments.contains("--sign-in")
 
+    private var bundled: Bool { Bundle.main.object(forInfoDictionaryKey: "PursuitBundled") as? String == "1" }
+
+    private var dataRoot: URL {
+        guard bundled else { return projectRoot }
+        return FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Pursuit Study Companion")
+    }
+
     private var projectRoot: URL {
+        if bundled { return Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/payload") }
         let path = Bundle.main.object(forInfoDictionaryKey: "PursuitProjectRoot") as? String
         return URL(fileURLWithPath: path ?? Bundle.main.bundleURL.deletingLastPathComponent().path)
     }
@@ -39,11 +49,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         waitForDashboard()
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        if bundled, let serverProcess, serverProcess.isRunning { serverProcess.terminate() }
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         window.makeKeyAndOrderFront(nil)
-        openSignIn()
+        if ProcessInfo.processInfo.arguments.contains("--sign-in") { openSignIn() }
         return true
     }
 
@@ -55,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         window.minSize = NSSize(width: 720, height: 560)
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(self, name: "connectPursuit")
+        configuration.userContentController.add(self, name: "dashboardReady")
         webView = WKWebView(frame: rect, configuration: configuration)
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -75,6 +90,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
     }
 
+    private func openObsidianLink(_ url: URL, from action: WKNavigationAction) {
+        guard action.navigationType == .linkActivated,
+              action.sourceFrame.isMainFrame,
+              let source = action.sourceFrame.request.url, isDashboardURL(source),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.host == "open", components.path.isEmpty,
+              components.user == nil, components.password == nil,
+              components.port == nil, components.fragment == nil,
+              let query = components.queryItems, query.count == 1,
+              query[0].name == "path", let path = query[0].value,
+              path.hasPrefix("/"), path.hasSuffix(".md") else { return }
+
+        if !NSWorkspace.shared.open(url) {
+            showError("Could not open the note. Check that Obsidian is installed.")
+        }
+    }
+
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url else {
@@ -87,6 +119,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
         if isDashboardURL(url) {
             decisionHandler(.allow)
+        } else if url.scheme == "obsidian" {
+            decisionHandler(.cancel)
+            openObsidianLink(url, from: navigationAction)
         } else {
             openExternalLink(url)
             decisionHandler(.cancel)
@@ -102,6 +137,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
         if isDashboardURL(url) {
             webView.load(URLRequest(url: url))
+        } else if url.scheme == "obsidian" {
+            openObsidianLink(url, from: navigationAction)
         } else {
             openExternalLink(url)
         }
@@ -111,6 +148,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame else { return }
         let origin = message.frameInfo.securityOrigin
+        if message.name == "dashboardReady", message.webView === webView,
+           origin.protocol == "http", origin.host == "127.0.0.1", origin.port == dashboardURL.port {
+            interactionTimer?.invalidate()
+            return
+        }
         if message.name == "connectPursuit", message.webView === webView,
            origin.protocol == "http", origin.host == "127.0.0.1", origin.port == dashboardURL.port {
             openSignIn()
@@ -190,9 +232,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     private func startDashboardServer() {
-        let node = URL(fileURLWithPath: Bundle.main.object(forInfoDictionaryKey: "PursuitNodePath") as? String ?? "/usr/local/bin/node")
+        let node = bundled ? projectRoot.appendingPathComponent("node") : URL(fileURLWithPath: Bundle.main.object(forInfoDictionaryKey: "PursuitNodePath") as? String ?? "/usr/local/bin/node")
         let entry = projectRoot.appendingPathComponent("src/dashboard/server.ts")
-        let runtime = projectRoot.appendingPathComponent(".runtime")
+        let runtime = dataRoot.appendingPathComponent(".runtime")
         try? FileManager.default.createDirectory(at: runtime, withIntermediateDirectories: true)
         let log = runtime.appendingPathComponent("dashboard.log")
         if !FileManager.default.fileExists(atPath: log.path) {
@@ -205,6 +247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         process.arguments = ["--import", "tsx", entry.path]
         process.currentDirectoryURL = projectRoot
         process.environment = ProcessInfo.processInfo.environment
+        if bundled { process.environment?["PURSUIT_BUNDLED"] = "1" }
         process.environment?["PURSUIT_DASHBOARD_PORT"] = String(dashboardURL.port!)
         process.standardOutput = handle
         process.standardError = handle
@@ -212,13 +255,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             try process.run()
             serverProcess = process
         } catch {
-            showError("Could not start the local dashboard service. Check that Homebrew Node.js is installed and the project folder is available.")
+            showError("Could not start the local dashboard service. Check that the app folder is available.")
         }
     }
 
     private func waitForDashboard() {
         if dashboardIsAvailable() {
             readinessTimer?.invalidate()
+            interactionTimer?.invalidate()
+            interactionTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self] _ in
+                Task { @MainActor in self?.showRecovery("The dashboard did not become interactive.") }
+            }
             webView.load(URLRequest(url: dashboardURL, cachePolicy: .reloadIgnoringLocalCacheData))
             if signInOnReady { signInOnReady = false; openSignIn() }
             return
@@ -226,11 +273,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         attempts += 1
         if attempts >= 30 {
             readinessTimer?.invalidate()
-            showError("The dashboard did not start. Check .runtime/dashboard.log for details.")
+            showRecovery("The dashboard did not start.")
             return
         }
         readinessTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
             Task { @MainActor in self?.waitForDashboard() }
+        }
+    }
+
+    private func showRecovery(_ message: String) {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.informativeText = "Reload the app to reconnect to the local dashboard."
+        alert.addButton(withTitle: "Reload app")
+        alert.addButton(withTitle: "Close")
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard response == .alertFirstButtonReturn, let self else { return }
+            self.attempts = 0
+            if !self.dashboardIsAvailable(), self.serverProcess?.isRunning != true {
+                self.startDashboardServer()
+            }
+            self.waitForDashboard()
         }
     }
 

@@ -1,6 +1,6 @@
 import { exactDate, localCalendarDate } from "../config/calendar.js";
 import { limits } from "../config/limits.js";
-import { projectRoot } from "../config/index.js";
+import { dataRoot } from "../config/index.js";
 import {
   daySelection,
   configuredDayIds,
@@ -19,6 +19,7 @@ import {
 } from "./completion.js";
 import { CurriculumCohortMismatchError, PursuitReadError } from "./errors.js";
 import { cohortCandidates } from "../config/cohorts.js";
+import { cohortOptions } from "../config/cohortOptions.js";
 import {
   loadDiscoveredDays,
   saveDiscoveredDays,
@@ -115,7 +116,6 @@ export class LivePursuitClient implements PursuitReader {
         this,
       );
     }
-    const cohorts = cohortCandidates();
     const ids = this.#options.dayIds ?? configuredDayIds();
     // Validate all IDs and resource bounds before starting any network activity.
     configuredDayIds({ PURSUIT_DAY_IDS: ids.join(",") });
@@ -123,12 +123,17 @@ export class LivePursuitClient implements PursuitReader {
       (this.#options.now ?? (() => new Date()))(),
       this.#options.timeZone ?? process.env.PURSUIT_TIME_ZONE,
     );
+    const cohorts = cohortCandidates(date);
+    const recognizedCohorts = [
+      ...cohorts,
+      ...cohortOptions.map(({ value }) => value),
+    ];
     const discover =
       this.#options.discoverDayIds ??
       (this.#options.dayIds === undefined &&
         this.#options.now === undefined &&
         this.#options.expected === undefined);
-    const root = this.#options.root ?? projectRoot;
+    const root = this.#options.root ?? dataRoot;
     const cached = discover ? await loadDiscoveredDays(root, date) : [];
     const candidateIds = [
       ...new Set([...ids, ...cached.map((day) => day.dayId)]),
@@ -139,12 +144,18 @@ export class LivePursuitClient implements PursuitReader {
     const loadCandidate = async (id: number) => {
       for (const cohort of cohorts) {
         try {
-          const day = await this.loadDefinitions({ dayId: id, cohort });
+          const day = await this.loadDefinitions(
+            { dayId: id, cohort },
+            recognizedCohorts,
+          );
           days.push(day);
           if (!ids.includes(id)) discovered.push({ dayId: id, date: day.date });
           return;
         } catch (error) {
-          if (error instanceof PursuitReadError && error.code === "NO_DAY")
+          if (
+            error instanceof CurriculumCohortMismatchError ||
+            (error instanceof PursuitReadError && error.code === "NO_DAY")
+          )
             continue;
           throw error;
         }

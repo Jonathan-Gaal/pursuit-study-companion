@@ -1,4 +1,6 @@
 "use client";
+
+import { Localize } from "./Language";
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 
@@ -94,104 +96,112 @@ export default function Annotations({ date }: { date: string }) {
     }
   }
   return (
-    <section className="annotations" id="personal-annotations" tabIndex={-1}>
-      <div className="section-title">
-        <h2>My notes</h2>
-        <div className="study-toolbar-actions">
-          <button disabled={!entry} onClick={() => setPreview(!preview)}>
-            {preview ? "Edit" : "Preview"}
-          </button>
-          <button
-            disabled={!entry || !dirty || saving}
-            onClick={() => void save()}
-          >
-            {saving ? "Saving…" : "Save my notes"}
-          </button>
-        </div>
-      </div>
-      <p className="muted">
-        Your examples, questions and observations. Saved separately from
-        generated study material.
-      </p>
-      {entry && !preview && (
-        <textarea
-          aria-label={`Personal notes for ${date}`}
-          maxLength={16000}
-          value={entry.text}
-          disabled={saving}
-          placeholder="Add your own examples or questions…"
-          onChange={(event) => {
-            const next = { ...entry, text: event.target.value };
-            setEntry(next);
-            setDirty(true);
-            setMessage("");
-            try {
-              localStorage.setItem(
-                `pursuit-annotation-draft-${date}`,
-                JSON.stringify(next),
-              );
-            } catch {
-              /* optional */
-            }
-          }}
-        />
-      )}
-      {entry && preview && (
-        <article className="markdown">
-          <ReactMarkdown
-            skipHtml
-            components={{
-              img: () => null,
-              a: ({ href, children }) => (
-                <a href={href} target="_blank" rel="noopener noreferrer">
-                  {children}
-                </a>
-              ),
-            }}
-          >
-            {entry.text || "No personal notes yet."}
-          </ReactMarkdown>
-        </article>
-      )}
-      {message && (
-        <p role="status" className="muted">
-          {message}
-        </p>
-      )}
-      {latest && entry && (
-        <div className="notice">
-          <details>
-            <summary>Latest saved notes</summary>
-            <pre>{latest.text || "No saved text."}</pre>
-          </details>
-          <button
-            onClick={() => {
-              const merged = {
-                date,
-                revision: latest.revision,
-                text: `${latest.text}\n\n${entry.text}`.trim(),
-              };
-              setEntry(merged);
-              setDirty(true);
-              setPreview(false);
-              setLatest(null);
-              setMessage(
-                "Both versions are in your draft. Edit the merged text, then save.",
-              );
-              try {
-                localStorage.setItem(
-                  `pursuit-annotation-draft-${date}`,
-                  JSON.stringify(merged),
-                );
-              } catch {
-                /* optional */
-              }
-            }}
-          >
-            Merge saved notes into my draft
-          </button>
-        </div>
-      )}
-    </section>
+    <div data-no-translate="true">
+      <Localize>
+        <section
+          className="annotations"
+          id="personal-annotations"
+          tabIndex={-1}
+        >
+          <div className="section-title">
+            <h2>My notes</h2>
+            <div className="study-toolbar-actions">
+              <button disabled={!entry} onClick={() => setPreview(!preview)}>
+                {preview ? "Edit" : "Preview"}
+              </button>
+              <button
+                disabled={!entry || !dirty || saving}
+                onClick={() => void save()}
+              >
+                {saving ? "Saving…" : "Save my notes"}
+              </button>
+            </div>
+          </div>
+          <p className="muted">
+            Your examples, questions and observations. Saved separately from
+            generated study material.
+          </p>
+          {entry && !preview && (
+            <textarea
+              aria-label={`Personal notes for ${date}`}
+              maxLength={16000}
+              value={entry.text}
+              disabled={saving}
+              placeholder="Add your own examples or questions…"
+              onChange={(event) => {
+                const next = { ...entry, text: event.target.value };
+                setEntry(next);
+                setDirty(true);
+                setMessage("");
+                try {
+                  localStorage.setItem(
+                    `pursuit-annotation-draft-${date}`,
+                    JSON.stringify(next),
+                  );
+                } catch {
+                  /* optional */
+                }
+              }}
+            />
+          )}
+          {entry && preview && (
+            <article className="markdown">
+              <ReactMarkdown
+                skipHtml
+                components={{
+                  img: () => null,
+                  a: ({ href, children }) => (
+                    <a href={href} target="_blank" rel="noopener noreferrer">
+                      {children}
+                    </a>
+                  ),
+                }}
+              >
+                {entry.text || "No personal notes yet."}
+              </ReactMarkdown>
+            </article>
+          )}
+          {message && (
+            <p role="status" className="muted">
+              {message}
+            </p>
+          )}
+          {latest && entry && (
+            <div className="notice">
+              <details>
+                <summary>Latest saved notes</summary>
+                <pre>{latest.text || "No saved text."}</pre>
+              </details>
+              <button
+                onClick={() => {
+                  const merged = {
+                    date,
+                    revision: latest.revision,
+                    text: `${latest.text}\n\n${entry.text}`.trim(),
+                  };
+                  setEntry(merged);
+                  setDirty(true);
+                  setPreview(false);
+                  setLatest(null);
+                  setMessage(
+                    "Both versions are in your draft. Edit the merged text, then save.",
+                  );
+                  try {
+                    localStorage.setItem(
+                      `pursuit-annotation-draft-${date}`,
+                      JSON.stringify(merged),
+                    );
+                  } catch {
+                    /* optional */
+                  }
+                }}
+              >
+                Merge saved notes into my draft
+              </button>
+            </div>
+          )}
+        </section>
+      </Localize>
+    </div>
   );
 }

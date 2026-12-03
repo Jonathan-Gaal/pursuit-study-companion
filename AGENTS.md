@@ -28,5 +28,6 @@ This is a standalone, shareable study app, not an assignment automation agent.
 - Tests run offline. Test parsing, protected content, GET-only enforcement,
   local API permissions, credential redaction, notes preservation and update
   behavior. Run typecheck and production build before release.
-- A native macOS sign-in wrapper is supported; a desktop installer is deferred. This version is the cross-platform local
-  browser app started with `npm start` after installing Node and Git.
+- Desktop builds use the native macOS wrapper or the local Windows browser app.
+  Package from a clean checkout and keep student data outside desktop installs.
+  Preserve the existing source checkout launcher and update flow.

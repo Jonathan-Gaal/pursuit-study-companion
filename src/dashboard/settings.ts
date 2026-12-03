@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 import { configuredDayIds, daySelection } from "../config/daySelection.js";
 import { githubRepository } from "../updates/service.js";
 
+import { cohortStartingDay } from "../config/cohortOptions.js";
+
 export function settingsStatus() {
   return {
     tokenConfigured:
@@ -46,11 +48,11 @@ export async function saveSettings(root: string, raw: unknown) {
     )
       throw new Error("Invalid configuration");
   const cohort = (value.cohort as string).trim();
-  const ids = (value.dayIds as string).trim();
+  const ids = (value.dayIds as string).trim() || cohortStartingDay(cohort);
   const timeZone = (value.timeZone as string).trim();
   const upstream = (value.upstream as string).trim();
-  const parsed = configuredDayIds({ PURSUIT_DAY_IDS: ids });
-  daySelection({ PURSUIT_DAY_ID: String(parsed[0]), PURSUIT_COHORT: cohort });
+  const firstDayId = ids ? configuredDayIds({ PURSUIT_DAY_IDS: ids })[0] : 1;
+  daySelection({ PURSUIT_DAY_ID: String(firstDayId), PURSUIT_COHORT: cohort });
   new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date());
   if (upstream) githubRepository(upstream);
   const env = resolve(root, ".env");

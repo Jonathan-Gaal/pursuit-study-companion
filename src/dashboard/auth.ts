@@ -5,7 +5,11 @@ import { saveLocalToken } from "../pursuit/tokenStore.js";
 import { LivePursuitClient } from "../pursuit/liveClient.js";
 import { ReadOnlyHttpClient } from "../pursuit/http.js";
 import { configuredDayIds, daySelection } from "../config/daySelection.js";
-import { PursuitReadError } from "../pursuit/errors.js";
+import {
+  CurriculumCohortMismatchError,
+  PursuitReadError,
+} from "../pursuit/errors.js";
+import { cohortOptions } from "../config/cohortOptions.js";
 
 export interface AuthStatus {
   state: "MISSING" | "EXPIRED" | "REJECTED" | "VERIFIED" | "UNKNOWN";
@@ -36,14 +40,36 @@ export class DashboardAuth {
       const client = new LivePursuitClient(
         new ReadOnlyHttpClient({ getToken: () => token }),
       );
-      if (task) await client.getCompletion(Number(task.task_id));
-      else
-        await client.loadDefinitions(
-          daySelection({
-            ...process.env,
-            PURSUIT_DAY_ID: String(configuredDayIds()[0]),
-          }),
-        );
+      if (task) {
+        await client.getCompletion(Number(task.task_id));
+        return;
+      }
+      const ids = configuredDayIds();
+      const current = daySelection({
+        ...process.env,
+        PURSUIT_DAY_ID: String(ids[0]),
+      }).cohort;
+      const presets = cohortOptions.map(({ value }) => value);
+      const preset = presets.findIndex((value) => value === current);
+      const cohorts = [
+        ...new Set([current, ...presets.slice(0, preset + 1).reverse()]),
+      ];
+      for (const dayId of ids) {
+        for (const cohort of cohorts) {
+          try {
+            await client.loadDefinitions({ dayId, cohort }, presets);
+            return;
+          } catch (error) {
+            if (
+              error instanceof CurriculumCohortMismatchError ||
+              (error instanceof PursuitReadError && error.code === "NO_DAY")
+            )
+              continue;
+            throw error;
+          }
+        }
+      }
+      throw new PursuitReadError("DISCOVERY");
     },
     private reload: () => Promise<void> = () => loadLocalEnvironment(),
   ) {}

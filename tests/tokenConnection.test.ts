@@ -11,7 +11,11 @@ import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { DashboardAuth } from "../src/dashboard/auth.js";
 import type { HistoryStore } from "../src/history/store.js";
-import { PursuitReadError } from "../src/pursuit/errors.js";
+import {
+  CurriculumCohortMismatchError,
+  PursuitReadError,
+} from "../src/pursuit/errors.js";
+import { LivePursuitClient } from "../src/pursuit/liveClient.js";
 import { saveLocalToken } from "../src/pursuit/tokenStore.js";
 import { tokenExpiry } from "../src/pursuit/tokenStatus.js";
 const roots: string[] = [];
@@ -119,4 +123,35 @@ it("keeps local dashboard readiness responsive while remote verification is pend
   await Promise.resolve();
   finish();
   expect((await auth.status()).state).toBe("VERIFIED");
+});
+
+it("verifies a fresh L3 sign-in with a configured L2 curriculum anchor", async () => {
+  const root = await workspace();
+  vi.stubEnv("PURSUIT_TOKEN", "");
+  vi.stubEnv("PURSUIT_COHORT", "L3 - November 2026");
+  vi.stubEnv("PURSUIT_DAY_IDS", "1670");
+  const history = { listDays: () => [] } as unknown as HistoryStore;
+  const cohort = "L2 - September 2026";
+  const load = vi
+    .spyOn(LivePursuitClient.prototype, "loadDefinitions")
+    .mockRejectedValueOnce(new CurriculumCohortMismatchError(cohort))
+    .mockResolvedValueOnce({
+      dayId: 1670,
+      date: "2026-10-15",
+      cohort,
+      source: "live",
+      tasks: [],
+      warnings: [],
+    });
+  try {
+    expect(
+      (await new DashboardAuth(root, history).accept(fakeToken())).state,
+    ).toBe("VERIFIED");
+    expect(load.mock.calls.map(([selection]) => selection)).toEqual([
+      { dayId: 1670, cohort: "L3 - November 2026" },
+      { dayId: 1670, cohort },
+    ]);
+  } finally {
+    load.mockRestore();
+  }
 });

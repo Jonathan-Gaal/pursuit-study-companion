@@ -79,7 +79,7 @@ it.skipIf(process.platform === "win32")(
       const calls = resolve(folder, "npm-calls.txt");
       await writeFile(
         npmCli,
-        `require('node:fs').appendFileSync(${JSON.stringify(calls)},'attempt\\n'); throw new Error('private-transport-error');`,
+        `require('node:fs').appendFileSync(${JSON.stringify(calls)},JSON.stringify(process.argv.slice(2))+'\\n'); throw new Error('private-transport-error');`,
       );
       const worker = new URL("../scripts/update-worker.mjs", import.meta.url);
       await expect(
@@ -99,7 +99,11 @@ it.skipIf(process.platform === "win32")(
           {
             cwd: student,
             timeout: 10000,
-            env: { ...process.env, PATH: bin + ":" + process.env.PATH },
+            env: {
+              ...process.env,
+              NODE_ENV: "production",
+              PATH: bin + ":" + process.env.PATH,
+            },
           },
         ),
       ).rejects.toThrow();
@@ -116,7 +120,13 @@ it.skipIf(process.platform === "win32")(
       );
       expect(JSON.parse(journal).state).toBe("ERROR");
       expect(journal).not.toContain("private-transport-error");
-      expect(await readFile(calls, "utf8")).toBe("attempt\n");
+      expect(JSON.parse(await readFile(calls, "utf8"))).toEqual([
+        "ci",
+        "--include=dev",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund",
+      ]);
       await expect(
         readFile(resolve(student, ".runtime/study-run.lock")),
       ).rejects.toThrow();
