@@ -34,10 +34,10 @@ jobs:
         run: |
           npm run install:shortcut
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $path = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pursuit Study Companion.lnk'
+          $path = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pursuit Study Companion (Source).lnk'
           if (-not (Test-Path -LiteralPath $path)) { throw 'Start menu shortcut missing' }
           $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
-          if ($shortcut.WorkingDirectory -ne (Get-Location).Path -or
+          if ($shortcut.WorkingDirectory.TrimEnd('\') -ne (Get-Location).Path.TrimEnd('\') -or
               -not (Test-Path -LiteralPath $shortcut.TargetPath) -or
               $shortcut.Arguments -ne '--import tsx src/start.ts --browser') {
             throw 'Start menu shortcut points to the wrong launcher'

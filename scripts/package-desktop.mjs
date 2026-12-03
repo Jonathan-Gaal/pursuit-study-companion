@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import {
   access,
   cp,
@@ -45,7 +46,7 @@ try {
     "updates.json",
     "fixtures/presentation-day.json",
     "dashboard/next.config.mjs",
-    "dashboard/public",
+    ...(existsSync("dashboard/public") ? ["dashboard/public"] : []),
     "dashboard/.next",
   ]) {
     await mkdir(dirname(join(payload, path)), { recursive: true });

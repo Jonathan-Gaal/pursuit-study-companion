@@ -53,7 +53,7 @@ After installing dependencies and building the dashboard, run
 
 - **Mac:** Double-click **Pursuit Study Companion.app** inside the cloned folder.
   While it’s open, right-click its Dock icon and choose **Options → Keep in Dock**.
-- **Windows:** Search for **Pursuit Study Companion** in Start. The shortcut
+- **Windows:** Search for **Pursuit Study Companion (Source)** in Start. The shortcut
   starts the local service and opens your browser. You can pin it to Start.
 
 Keep the cloned folder and Node installation in place. If either moves, rerun
