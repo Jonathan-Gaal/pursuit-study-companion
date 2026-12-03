@@ -240,9 +240,9 @@ partial coverage if Pursuit denies access or the scan reaches its budget.
 
 ## Sign in to Pursuit on macOS
 
-`npm start` now opens a native macOS window. The first launch compiles the wrapper
-using Xcode Command Line Tools (`xcode-select --install` if missing). Node and Git
-are still required; this is a local wrapper, not a standalone installer.
+The Mac download opens a native window. When running from a source checkout,
+`npm start` compiles the same wrapper using Xcode Command Line Tools
+(`xcode-select --install` if missing).
 
 In Settings, select your cohort and save the verified day IDs (the token field can stay
 blank), then click **Sign in to Pursuit**. Sign in yourself in the Pursuit window.
@@ -256,8 +256,9 @@ an ephemeral session, independent of Chrome or Safari. If verification fails,
 close and reopen sign-in to retry; no new credential is saved.
 
 `npm run start:macos` builds and opens the wrapper directly.
-`npm run start:browser` keeps the browser interface on macOS. Windows and Linux
-continue to use the browser through `npm start` and local token setup. Browser
+`npm run start:browser` opens the browser interface from a Mac source checkout.
+The Windows download and Windows or Linux source checkouts use the browser
+interface and local token setup. Browser
 dashboards cannot read a Pursuit browser session. The generated `.app` and Swift
 cache are local ignored artifacts. No assignment, completion, or conversation
 writes are added by this sign-in feature.

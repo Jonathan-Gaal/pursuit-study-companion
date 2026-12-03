@@ -120,8 +120,8 @@ and switching between prebuilt versions remain future work.
 The desktop build packages the production dashboard, bundled Node runtime, and
 offline example. CI builds and smoke-tests the Apple Silicon ZIP, Intel Mac
 ZIP, and Windows x64 per-user installer. Stable release publication requires all
-three assets. The package includes only the runtime files needed by the app and
-starts each student with an empty local profile.
+three assets. The package includes an allowlist of project files and the installed
+dependencies. Each student starts with an empty local profile.
 
 To build and check a local desktop download, use an official Node 24
 distribution for the target OS and architecture. Windows also requires
