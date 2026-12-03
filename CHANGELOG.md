@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — 2026-12-03
+
+- Add standalone Apple Silicon and Intel Mac downloads and a Windows per-user installer. Student notes, settings, and credentials are stored separately from the app.
+- Add guided setup, verified cohort presets, a calendar for saved days, and a list of suggested study priorities.
+- Add six display languages and optional translation of eligible lesson text.
+- Add Obsidian vault previews and manual sync with conflict reporting, alongside ZIP export.
+- Add Mac dashboard recovery and improve the source checkout update rebuild.
+
 ## 0.1.2 — 2026-10-26
 
 - Automatically check the publisher’s stable release on startup and every 30 minutes, without blocking the dashboard.
