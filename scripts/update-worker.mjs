@@ -126,9 +126,17 @@ try {
   await git("merge", "--ff-only", "--no-edit", target);
   installed = true;
   await record("INSTALLING", "Installing locked dependencies.");
+  // The production server sets NODE_ENV, but rebuilding needs dev dependencies.
   await execute(
     process.execPath,
-    [npmCli, "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+    [
+      npmCli,
+      "ci",
+      "--include=dev",
+      "--ignore-scripts",
+      "--no-audit",
+      "--no-fund",
+    ],
     { cwd: root, timeout: 300000, maxBuffer: 16 * 1024 * 1024 },
   );
   await record("BUILDING", "Building the updated app.");
@@ -203,7 +211,7 @@ try {
   await record(
     "ERROR",
     installed
-      ? "Source updated, but installation or build failed. Run npm ci, npm run dashboard:build, then npm start. Personal data was retained."
+      ? "Source updated, but installation or build failed. Run npm ci --include=dev, npm run dashboard:build, then npm start. Personal data was retained."
       : "Update stopped before changing source. Reopen the app and check your Git status and network.",
   );
   try {

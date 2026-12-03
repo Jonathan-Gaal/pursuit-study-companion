@@ -1,7 +1,14 @@
 import { PursuitReadError } from "../pursuit/errors.js";
 import { fileURLToPath } from "node:url";
+import { homedir } from "node:os";
 import { resolve, relative, isAbsolute } from "node:path";
 export const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
+export const bundled = process.env.PURSUIT_BUNDLED === "1";
+export const dataRoot = bundled
+  ? process.platform === "darwin"
+    ? resolve(homedir(), "Library/Application Support/Pursuit Study Companion")
+    : resolve(process.env.LOCALAPPDATA ?? homedir(), "Pursuit Study Companion")
+  : projectRoot;
 export interface RunConfig {
   dryRun: true;
   dayId?: number;

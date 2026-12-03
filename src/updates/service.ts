@@ -15,6 +15,7 @@ export type UpdateState = {
   installedVersion?: string;
   availableVersion?: string;
   releaseTag?: string;
+  downloadUrl?: string;
 };
 export type GitRun = (args: string[]) => Promise<string>;
 export function githubRepository(value: unknown): string {
@@ -48,6 +49,7 @@ export class UpdateService {
     git?: GitRun,
     private readonly release: ReleaseLookup = latestRelease,
     private readonly now: () => number = Date.now,
+    private readonly bundled = false,
   ) {
     this.git =
       git ??
@@ -118,6 +120,25 @@ export class UpdateService {
         availableVersion = stableVersion(release.version);
         if (release.tag !== `v${availableVersion}`)
           throw new Error("Release tag mismatch");
+      }
+      if (this.bundled) {
+        const newer =
+          availableVersion &&
+          compareVersions(availableVersion, installedVersion) > 0;
+        return (this.status = {
+          state: newer ? "BLOCKED" : "CURRENT",
+          installedVersion,
+          availableVersion,
+          checkedAt: new Date(this.now()).toISOString(),
+          message: newer
+            ? "Close the app before installing the new download. Your study data stays in place."
+            : "Your app is up to date.",
+          ...(newer
+            ? {
+                downloadUrl: `${this.repository.replace(/\.git$/, "")}/releases/tag/${release!.tag}`,
+              }
+            : {}),
+        });
       }
       // A fork's origin is deliberately never used as the release source.
       const branch = await this.git(["symbolic-ref", "--short", "HEAD"]);

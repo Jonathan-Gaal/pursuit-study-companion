@@ -7,32 +7,79 @@ assignments and deliverables you complete yourself.
 This app never answers or submits assignments. Assessments and weekly surveys
 stay manual and their questions are excluded from study processing.
 
-## Run it
+## Install the desktop app
 
-Install Git and Node.js 22.13 or newer (with npm). macOS, Windows and Linux are
-supported through a local browser; a desktop installer is a future step.
+When the [latest release](https://github.com/Jonathan-Gaal/pursuit-study-companion/releases/latest)
+lists desktop downloads under **Assets**, choose your computer. These downloads
+include the runtime and open without Git or Node setup.
 
-Fork [the public repository](https://github.com/Jonathan-Gaal/pursuit-study-companion),
-clone your fork, and open a terminal in that folder. The app runs on your own
-computer; it is not a hosted service and does not bundle another browser:
+- **Mac:** Download the Apple Silicon (`arm64`) or Intel (`x64`) ZIP. Unzip it,
+  move **Pursuit Study Companion.app** to Applications, and open it.
+- **Windows:** Run **Windows-x64-Setup.exe**, then open **Pursuit Study Companion**
+  from Start. Keep the app's console window open while you study and close it
+  when finished.
+
+Pilot builds are ad-hoc signed on macOS and unsigned on Windows. Operating system
+or school device policy can block these downloads. Use the source setup below
+if the release has no desktop download or your device cannot open the package.
+
+Choose **Try an example** to use the app offline, or **Connect to Pursuit** to set
+up your own cohort and import curriculum.
+
+## Run from source
+
+Install [Git](https://git-scm.com/downloads) and [Node.js 22.13 or newer](https://nodejs.org/)
+(npm is included). Fork the [public repository](https://github.com/Jonathan-Gaal/pursuit-study-companion),
+then replace `YOUR-USERNAME` below with your GitHub username. These commands
+download and start the app on your computer; they do not install a separate app:
 
 ```sh
+git clone https://github.com/YOUR-USERNAME/pursuit-study-companion.git
+cd pursuit-study-companion
 npm ci
 npm run dashboard:build
 npm start
 ```
 
-The app opens at **http://127.0.0.1:4782**. It can run alongside the original
-assignment helper on port 4781. Keep the terminal open while using the app.
+`npm ci` installs the locked dependencies; the build prepares the dashboard;
+`npm start` launches it. Keep the terminal open while using the app. It opens
+at **http://127.0.0.1:4782** (macOS opens a small native window on first launch;
+install Xcode Command Line Tools if prompted). Windows and Linux use the browser.
 
-In **Settings**, provide your own bearer token, the exact cohort name, verified
-day IDs, and your local timezone. A blank token field keeps an already-saved
-token. Settings writes an ignored local `.env`; the UI never returns your token.
-Tokens may expire, in which case update yours locally. Never paste a real token
-in an issue, commit, screenshot or shared chat.
+### Open from an icon after setup
 
-You can use **Load example** without credentials or network access. The example
-is labeled offline fixture data. Select its saved date in the sidebar.
+After installing dependencies and building the dashboard, run
+`npm run install:shortcut` once on Mac or Windows.
+
+- **Mac:** Double-click **Pursuit Study Companion.app** inside the cloned folder.
+  While it’s open, right-click its Dock icon and choose **Options → Keep in Dock**.
+- **Windows:** Search for **Pursuit Study Companion** in Start. The shortcut
+  starts the local service and opens your browser. You can pin it to Start.
+
+Keep the cloned folder and Node installation in place. If either moves, rerun
+shortcut setup from the new location. After setup, use the icon to reopen the
+app.
+
+Choose **Try an example** to open sample lessons without signing in.
+Choose **Connect to Pursuit** to save your cohort and a verified starting day
+ID, then sign in on macOS or use **Manual token setup** on Windows and Linux.
+After connecting, use **Sync with Pursuit** to retry the import if needed.
+The same connection fields are also available under **Settings → Advanced setup**.
+If your installation already has a different cohort name saved, the selector
+shows that exact name and keeps it selected until you choose another cohort.
+The L3 preset fills in day ID `2437` for **L3 - November 2026**, which began
+Monday, November 30. The next class days are December 1–3 (IDs `2438`–`2440`).
+Classes meet Monday through Thursday. For other cohorts, enter a verified day
+ID from your Pursuit calendar. Your data stays on your computer.
+
+## Run and configure
+
+The app runs locally; it is not a hosted service. It can run alongside the
+original assignment helper on port 4781.
+
+Settings stores credentials in an ignored local `.env`; the UI never returns
+your token. Tokens may expire, in which case update yours locally. Never paste a
+real token in an issue, commit, screenshot or shared chat.
 
 ## Study tools
 
@@ -43,11 +90,13 @@ is labeled offline fixture data. Select its saved date in the sidebar.
 - Search, self-test cards, spaced review, a concept map and weekly recap.
 - Assignment status, links back to Pursuit, and separate **Resources** and
   **Deliverables** sections, with genuine work left to you.
-- Saved-day sorting, relative date labels, and read-only **Sync saved & missing
-  days** discovery based on your own verified saved curriculum.
+- Saved-day sorting, relative date labels, and read-only **Sync with Pursuit** to fill gaps and refresh saved curriculum.
 - Optional **Tell me more** buttons below assignment and sourced concept study
   sections. Expansions persist and are included in Markdown copying and exports.
-- Obsidian Markdown previews and ZIP export, with no vault sync or overwrites.
+- Obsidian Markdown previews, ZIP export, and manual vault sync. Sync adds missing
+  daily notes and reports conflicts while preserving existing files. The vault
+  selection lasts while the export panel is open. After syncing, use **Open in
+  Obsidian** for a note in a vault already opened in Obsidian.
 - Saved import history and a bounded historical backfill command.
 
 Study notes use offline curated concept material and preserved curriculum text.
@@ -77,6 +126,15 @@ Backfill candidates are bounded at 500 GETs per run; partial coverage is reporte
 
 ## Updates from the original repository
 
+Desktop downloads check for updates and link to the new release from **Settings
+→ App updates**. Close the app before installing the new version. Replace the
+app in Applications on macOS or run the new installer on Windows. The desktop
+app saves your data separately in `~/Library/Application Support/Pursuit Study
+Companion` on Mac and `%LOCALAPPDATA%\Pursuit Study Companion` on Windows.
+Source checkouts keep their own data in the repository folder.
+
+### Source checkout updates
+
 The canonical release repository is configured in **updates.json**:
 `https://github.com/Jonathan-Gaal/pursuit-study-companion`. Student installs use a
 clean `main` branch. Public visibility is needed for credential-free updates.
@@ -105,7 +163,7 @@ The app does not promise an automatic rollback. Read `.runtime/update-state.json
 and recover in the repository folder with:
 
 ```sh
-npm ci
+npm ci --include=dev --ignore-scripts
 npm run dashboard:build
 npm start
 ```
@@ -128,6 +186,9 @@ machines. Every student starts with an empty history; nobody's personal notes,
 credentials or Pursuit conversations ship in this repository.
 
 ## Development and publishing
+
+To estimate adoption without adding app telemetry, see
+[GitHub adoption metrics](docs/ADOPTION-METRICS.md).
 
 ```sh
 npm run dev
@@ -168,12 +229,14 @@ expanded. The tutor generates study material only: it never answers assignment
 questions, generates submission responses, converses with Pursuit or writes to
 Pursuit. If no provider is configured, existing offline study tools still work.
 
-**Sync saved & missing days** is a manual read-only action. Fetch at least one
-verified live day first so discovery has an anchor. It preserves existing notes,
-refreshes reported completion, validates returned dates and cohorts, and stops
-on errors. It never runs or submits assignments. The companion retains its own
-cross-platform Settings and exact-commit update workflow; assignment scheduling,
-macOS token capture and assignment automation are intentionally excluded.
+Signing in and clicking **Sync with Pursuit** both check for published curriculum
+through today, including gaps before the first saved day. A fresh install
+starts by verifying its configured day IDs. Sync adds days to the sidebar and
+refreshes reported completion. Select a saved day and choose **Generate this
+day’s study report** when you want notes for it. Existing notes are preserved.
+
+Discovery uses bounded reads against known curriculum IDs. The app reports
+partial coverage if Pursuit denies access or the scan reaches its budget.
 
 ## Sign in to Pursuit on macOS
 
@@ -181,7 +244,7 @@ macOS token capture and assignment automation are intentionally excluded.
 using Xcode Command Line Tools (`xcode-select --install` if missing). Node and Git
 are still required; this is a local wrapper, not a standalone installer.
 
-In Settings, save your exact cohort and verified day IDs (the token field can stay
+In Settings, select your cohort and save the verified day IDs (the token field can stay
 blank), then click **Sign in to Pursuit**. Sign in yourself in the Pursuit window.
 The helper observes a successful authenticated request to Pursuit's known API,
 verifies the captured session using an existing allowlisted GET, and only then
@@ -198,3 +261,13 @@ continue to use the browser through `npm start` and local token setup. Browser
 dashboards cannot read a Pursuit browser session. The generated `.app` and Swift
 cache are local ignored artifacts. No assignment, completion, or conversation
 writes are added by this sign-in feature.
+
+### Display languages
+
+Use the language selector at the top for English, French, Russian, Simplified Chinese, Spanish, or Bengali. The choice is saved in this browser. Interface labels, instructions, empty states, and common counted messages use the local translation catalog; dates use the selected locale.
+
+Changing or restoring the display language uses the built-in catalog. Click **Translate visible text with AI** to send eligible visible lesson text and study notes to your configured AI provider. The same button can translate more eligible text on longer pages. Translation uses the existing locally configured, confirmed-free Gemini provider first and one confirmed-free Groq fallback per batch. No provider request is made without its free-tier confirmation flag; the application cannot verify billing tier from a key. A pass allows at most three batches (64 entries and 18,000 source characters each), with no automatic retries. Provider failures leave originals visible.
+
+Translations are display-only and cached in memory for the current browser session, with bounded cache sizes. Saved Markdown, search indexes, personal drafts, exports, copied source material and Pursuit actions continue using original content. Switching to English restores the source display. Code blocks, inline code and link destinations are masked before provider calls and checked on return; Markdown line/heading structure must also match. Some technical identifiers and names intentionally remain unchanged.
+
+The local translation API verifies submitted text against eligible saved curriculum, safe study sections/expansions, or an interface-source allowlist before any provider call. Assessment and weekly-survey content, private annotations (including annotation search results), form values, and unrecognized text are excluded. Unexpected output fails closed to the original display. Imported days are bounded to the newest 365 and study-note inspection to 8 MiB; text outside that source window may remain in its original language. This feature never writes to Pursuit.

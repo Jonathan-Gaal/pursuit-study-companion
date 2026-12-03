@@ -10,6 +10,8 @@ import { localCalendarDate } from "../config/calendar.js";
 import { loadState } from "../state/store.js";
 import { loadLocalEnvironment } from "../config/environment.js";
 import { refreshHistoricalDay } from "../history/refresh.js";
+import { configuredDayIds } from "../config/daySelection.js";
+import { cohortOptions } from "../config/cohortOptions.js";
 import { classify } from "../classification/index.js";
 
 class SyncPaused extends Error {}
@@ -62,7 +64,10 @@ export class DashboardCatchUp {
       this.status.imported = 0;
       this.status.refreshed = 0;
       await loadLocalEnvironment();
-      runId = this.history.startRun("study", "app-open-catch-up");
+      runId = this.history.startRun(
+        "study",
+        force ? "pursuit-sync" : "app-open-catch-up",
+      );
       const anchors: SavedAnchor[] = [];
       for (const row of this.history.listDays()) {
         const saved = this.history.day(String(row.date));
@@ -77,12 +82,46 @@ export class DashboardCatchUp {
             cohort: String(source.cohort),
           });
       }
+      const today = localCalendarDate(
+        new Date(),
+        process.env.PURSUIT_TIME_ZONE,
+      );
+      const configuredCohort = process.env.PURSUIT_COHORT?.trim();
+      const presetCohorts = cohortOptions.map(({ value }) => value);
+      const cohort = configuredCohort ?? anchors[0]?.cohort;
+      const preset = presetCohorts.findIndex((value) => value === cohort);
+      const dayIds =
+        process.env.PURSUIT_DAY_IDS?.trim() ||
+        process.env.PURSUIT_DAY_ID?.trim()
+          ? configuredDayIds()
+          : [];
+      // 1400 is the checked lower candidate bound for the July 2026 curriculum.
+      const firstDayId =
+        preset >= 0 &&
+        [...dayIds, ...anchors.map((anchor) => anchor.dayId)].some(
+          (id) => id >= 1400,
+        )
+          ? 1400
+          : undefined;
+      let incomplete = false;
       const result = await catchUpDays({
-        today: localCalendarDate(new Date(), process.env.PURSUIT_TIME_ZONE),
+        today,
         anchors,
+        configuredCohort,
+        historical:
+          force || !anchors.some((anchor) => anchor.cohort === cohort)
+            ? {
+                dayIds,
+                cohorts: presetCohorts.slice(0, preset + 1).reverse(),
+                firstDayId,
+              }
+            : undefined,
         load: (selection, cohorts) => {
           this.checkPause();
-          return new LivePursuitClient().loadDefinitions(selection, cohorts);
+          return new LivePursuitClient().loadDefinitions(selection, [
+            ...cohorts,
+            ...presetCohorts,
+          ]);
         },
         save: async (day, selection) => {
           this.checkPause();
@@ -109,7 +148,7 @@ export class DashboardCatchUp {
           this.history.recordDay(enriched, state);
           this.status.imported++;
           if (enriched.tasks.some((t) => t.completionReadFailed))
-            throw new PursuitReadError("HTTP");
+            incomplete = true;
         },
         progress: (message) => {
           this.status.message = `${message} Added ${this.status.imported} days so far.`;
@@ -118,30 +157,47 @@ export class DashboardCatchUp {
       for (const anchor of [...anchors].sort((a, b) =>
         b.date.localeCompare(a.date),
       )) {
-        if (
-          anchor.date >
-          localCalendarDate(new Date(), process.env.PURSUIT_TIME_ZONE)
-        )
-          continue;
+        if (anchor.date > today) continue;
         this.checkPause();
         this.status.message = `Refreshing ${anchor.date} from Pursuit…`;
-        const refreshed = await refreshHistoricalDay(
-          this.root,
-          this.history,
-          anchor.date,
-        );
-        if (refreshed.tasks.some((t) => t.completionReadFailed))
-          throw new PursuitReadError("HTTP");
-        this.status.refreshed++;
+        try {
+          const refreshed = await refreshHistoricalDay(
+            this.root,
+            this.history,
+            anchor.date,
+          );
+          if (refreshed.tasks.some((task) => task.completionReadFailed))
+            incomplete = true;
+          this.status.refreshed++;
+        } catch (error) {
+          if (!(error instanceof PursuitReadError) || error.code !== "NO_DAY")
+            throw error;
+          incomplete = true;
+        }
       }
       this.status.message = result.imported
         ? `Fetched ${result.imported} missing days. Refreshed ${this.status.refreshed} saved days. Select a day to generate its study notes.`
         : `Sync finished. Refreshed ${this.status.refreshed} saved days; no additional published days found in the checked range.`;
-      if (result.inaccessible)
-        this.status.message = `Sync partially completed. ${this.status.message} ${result.inaccessible} candidate reads were access denied; those candidates remain unverified.`;
+      const partial = result.inaccessible || result.limited || incomplete;
+      if (partial) {
+        const details = [
+          result.inaccessible
+            ? `${result.inaccessible} candidate reads were access denied.`
+            : "",
+          result.limited
+            ? "The scan reached its ID budget; some candidates were not checked."
+            : "",
+          incomplete
+            ? "Some saved curriculum or completion statuses could not be refreshed."
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        this.status.message = `Sync partially completed. ${this.status.message} ${details}`;
+      }
       this.history.finishRun(
         runId,
-        result.inaccessible ? "PARTIAL" : "FINISHED",
+        partial ? "PARTIAL" : "FINISHED",
         this.status.message,
       );
     } catch (error) {

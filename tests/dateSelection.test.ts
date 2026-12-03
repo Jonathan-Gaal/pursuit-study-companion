@@ -1,3 +1,4 @@
+import { cohortCandidates } from "../src/config/cohorts.js";
 import { it, expect, vi, afterEach } from "vitest";
 import { localCalendarDate, exactDate } from "../src/config/calendar.js";
 import { parseArgs } from "../src/config/index.js";
@@ -6,6 +7,19 @@ import { parseDay } from "../src/pursuit/parser.js";
 import { ReadOnlyHttpClient } from "../src/pursuit/http.js";
 import { LivePursuitClient } from "../src/pursuit/liveClient.js";
 const cohort = "L2 - September 2026";
+it("honors the selected cohort and allows L2 fallback before L3 starts", () => {
+  expect(cohortCandidates("2026-11-29", { PURSUIT_COHORT: "L3 - November 2026" })).toEqual([
+    "L3 - November 2026",
+    cohort,
+  ]);
+  expect(cohortCandidates("2026-11-30", { PURSUIT_COHORT: "L3 - November 2026" })).toEqual([
+    "L3 - November 2026",
+  ]);
+  expect(cohortCandidates("2026-11-30", { PURSUIT_COHORT: cohort })).toEqual([
+    cohort,
+  ]);
+});
+
 it("falls back to L3 only for an unavailable current-day cohort and retains its identity", async () => {
   vi.stubEnv("PURSUIT_COHORT", cohort);
   const next = "L3 - September 2026";

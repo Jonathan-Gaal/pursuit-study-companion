@@ -10,6 +10,7 @@ import { parseCompletion } from "../src/pursuit/completion.js";
 import { parseDay } from "../src/pursuit/parser.js";
 import { fullDetailsPath } from "../src/config/daySelection.js";
 import {
+  CurriculumCohortMismatchError,
   PursuitReadError,
   CurriculumUnavailableError,
 } from "../src/pursuit/errors.js";
@@ -21,6 +22,7 @@ vi.mock("../src/config/environment.js", () => ({
 const roots: string[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   for (const root of roots.splice(0))
     await rm(root, { recursive: true, force: true });
 });
@@ -161,6 +163,65 @@ it("pauses background sync at a read boundary and releases its lock before a stu
     ).rejects.toMatchObject({ code: "ENOENT" });
     expect(history.day("2026-10-08")?.day_id).toBe(10);
   } finally {
+    history.close();
+  }
+});
+
+it("starts a full sync from configured IDs without generating notes", async () => {
+  const root = await mkdtemp(resolve(tmpdir(), "pursuit-sync-first-"));
+  roots.push(root);
+  await mkdir(resolve(root, ".runtime"));
+  const history = new HistoryStore(root);
+  const cohort = "L2 - September 2026";
+  vi.stubEnv("PURSUIT_COHORT", "L3 - November 2026");
+  vi.stubEnv("PURSUIT_DAY_IDS", "1670");
+  vi.setSystemTime(new Date("2026-10-22T16:00:00Z"));
+  const dates = new Map([
+    [1660, "2026-10-12"],
+    [1670, "2026-10-15"],
+    [1675, "2026-10-22"],
+    [1680, "2026-10-26"],
+  ]);
+  vi.spyOn(LivePursuitClient.prototype, "loadDefinitions").mockImplementation(
+    async (selection) => {
+      const date = dates.get(selection.dayId);
+      if (!date) throw new CurriculumUnavailableError(404);
+      if (selection.cohort !== cohort)
+        throw new CurriculumCohortMismatchError(cohort);
+      return {
+        ...parseDay({
+          date,
+          flattenedTasks: [
+            { id: selection.dayId * 10, title: "API lesson", type: "learning" },
+          ],
+        }),
+        dayId: selection.dayId,
+        cohort,
+        source: "live",
+        sourcePath: fullDetailsPath(selection),
+      };
+    },
+  );
+  vi.spyOn(LivePursuitClient.prototype, "getCompletion").mockResolvedValue(
+    parseCompletion({ isComplete: false }),
+  );
+  try {
+    const service = new DashboardCatchUp(root, history, async () => false);
+    await service.request(true);
+    expect(
+      history
+        .listDays()
+        .map((day) => day.date)
+        .sort(),
+    ).toEqual(["2026-10-12", "2026-10-15", "2026-10-22"]);
+    expect(service.status.imported).toBe(3);
+    await expect(
+      readFile(resolve(root, "study-notes/2026-10-12.md")),
+    ).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+  } finally {
+    vi.useRealTimers();
     history.close();
   }
 });

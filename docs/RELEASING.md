@@ -93,13 +93,19 @@ checks leave the installed app unchanged.
 
 ## Current recovery limits
 
+The updater runs the worker from the version already installed. In v0.1.1 and
+v0.1.2, the production server can cause that worker to omit the dev dependencies
+needed for a rebuild. If the dashboard disconnects during one of these updates,
+check the journal first. Once the worker has stopped, use the recovery commands
+below in the same checkout.
+
 This is an exact-version source updater, not a side-by-side package installer.
 A failed dependency install or build can happen after source has advanced. The
 worker preserves data and reports recovery steps; it does not reset source or
 promise automatic rollback. Recover in the app directory with:
 
 ```sh
-npm ci --ignore-scripts
+npm ci --include=dev --ignore-scripts
 npm run dashboard:build
 node --import tsx scripts/start-macos.ts --build-only
 npm start
@@ -109,17 +115,34 @@ Run the macOS helper build only on macOS. Inspect the journal and verify no work
 is running before manually removing stale update/study locks. Staged installations
 and switching between prebuilt versions remain future work.
 
-## Local app distribution remains the default
+## Desktop downloads
 
-Students fork and clone the public repo, install Node and Git if needed, and run
-the app on their own computer using its local browser interface. No Electron
-installer or bundled browser is distributed. The unpublished installer experiment
-is archived locally and ignored by Git. Student notes and credentials remain in
-their ignored local files; the publisher’s release never includes student data.
+The desktop build packages the production dashboard, bundled Node runtime, and
+offline example. CI builds and smoke-tests the Apple Silicon ZIP, Intel Mac
+ZIP, and Windows x64 per-user installer. Stable release publication requires all
+three assets. The package includes only the runtime files needed by the app and
+starts each student with an empty local profile.
 
-Version checks run at startup and automatically every 30 minutes while the local
-server is open. Dashboard polling and returning to the window refresh cached
-status and start a due check without waiting for GitHub. Manual Check for updates
-can check immediately. A new version is reported even when source edits block
-installation. Update & restart remains an explicit exact-commit operation from
-the canonical original repository, independent of each fork’s origin remote.
+To build and check a local desktop download, use an official Node 24
+distribution for the target OS and architecture. Windows also requires
+[Inno Setup 6](https://jrsoftware.org/ishelp/) in its default install location.
+
+```sh
+npm ci --ignore-scripts
+npm run dashboard:build
+npm run desktop:package
+node scripts/smoke-desktop.mjs
+```
+
+Before sharing with the class, verify a downloaded install on a clean machine
+for each platform. Try the offline example, confirm Pursuit sign-in and one
+verified curriculum import with a student account, reopen to check persistence,
+and test Obsidian sync where installed. Close the app before installing a
+replacement and confirm that existing notes and settings survive. The smoke
+test covers the packaged server, dashboard assets, offline import, and note
+persistence. It requires a temporary local port.
+
+Local builds are ad-hoc signed on macOS and unsigned on Windows. Obtain a
+Developer ID and notarize the Mac distribution, and obtain Windows code signing
+for the installer, before treating the first-run experience as ready on managed
+student devices.

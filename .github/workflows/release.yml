@@ -27,10 +27,20 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
       - name: Require release commit on main
         run: git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: dist
       - name: Publish tested release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           node --input-type=module -e 'import {readFileSync,writeFileSync} from "node:fs"; const v=process.env.RELEASE_TAG.slice(1); const text=readFileSync("CHANGELOG.md","utf8").split("## "+v+" — ")[1].split(/^## /m)[0]; writeFileSync("/tmp/release-notes.md",text);'
-          gh release create "$RELEASE_TAG" --verify-tag --title "Pursuit Study Companion $RELEASE_TAG" --notes-file /tmp/release-notes.md --latest
+          version="${RELEASE_TAG#v}"
+          mac_arm="dist/Pursuit-Study-Companion-${version}-macOS-arm64.zip"
+          mac_intel="dist/Pursuit-Study-Companion-${version}-macOS-x64.zip"
+          windows="dist/Pursuit-Study-Companion-${version}-Windows-x64-Setup.exe"
+          test -s "$mac_arm" && test -s "$mac_intel" && test -s "$windows"
+          gh release create "$RELEASE_TAG" --verify-tag --title "Pursuit Study Companion $RELEASE_TAG" --notes-file /tmp/release-notes.md --latest "$mac_arm" "$mac_intel" "$windows"

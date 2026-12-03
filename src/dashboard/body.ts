@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 
-/** Only the two local learning-data endpoints consume JSON; never Pursuit writes. */
+/** Bound JSON for local dashboard operations; never pass raw request errors to clients. */
 export async function readDashboardJson(
   req: IncomingMessage,
 ): Promise<unknown> {
