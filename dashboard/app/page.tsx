@@ -394,10 +394,11 @@ export default function StudyCompanion() {
     setTimeout(() => setCopied(false), 2000);
   }
   const busy = pending || !!status?.running || updating;
+  const hasLiveDays = status?.days.some((saved) => saved.source === "live");
   const showSetup =
     !!settings &&
     !!status &&
-    !status.days.some((saved) => saved.source === "live") &&
+    !hasLiveDays &&
     (setupOpen || followToday || !status.days.length || tab === "settings");
   const selectedLesson = current?.tasks.find(
     (task) => task.task_id === lesson && !task.protected_kind,
@@ -413,7 +414,21 @@ export default function StudyCompanion() {
       localStorage.setItem("pursuit-day-sort", order);
     } catch {}
   }
+  function openSetup(saved: Settings) {
+    setSetupCohort(saved.cohort);
+    setSetupDayIds(saved.dayIds);
+    setSetupOpen(true);
+  }
   function signIn() {
+    if (!settings || !status) return;
+    if (!hasLiveDays && (!settings.cohort || !settings.dayIds)) {
+      if (!setupOpen) openSetup(settings);
+      setSignInMessage("Save your cohort and starting day before signing in.");
+      requestAnimationFrame(() =>
+        document.getElementById("first-setup-heading")?.scrollIntoView(),
+      );
+      return;
+    }
     const native = (
       window as Window & {
         webkit?: {
@@ -640,7 +655,10 @@ export default function StudyCompanion() {
               {signInMessage && <p>{signInMessage}</p>}
             </div>
             <div className="actions">
-              <button disabled={pending || updating} onClick={signIn}>
+              <button
+                disabled={pending || updating || !settings || !status}
+                onClick={signIn}
+              >
                 Sign in to Pursuit
               </button>
               <button
@@ -762,11 +780,8 @@ export default function StudyCompanion() {
                   <button
                     aria-expanded={setupOpen}
                     onClick={() => {
-                      if (!setupOpen) {
-                        setSetupCohort(settings.cohort);
-                        setSetupDayIds(settings.dayIds);
-                      }
-                      setSetupOpen(!setupOpen);
+                      if (setupOpen) setSetupOpen(false);
+                      else openSetup(settings);
                     }}
                   >
                     Connect to Pursuit
