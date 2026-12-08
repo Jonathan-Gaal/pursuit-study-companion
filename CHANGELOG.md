@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 — 2026-12-08
+
+- Open Study Companion from Windows Start in its own desktop window. Setup installs the WebView2 Runtime when needed.
+
 ## 0.2.0 — 2026-12-03
 
 - Add standalone Apple Silicon and Intel Mac downloads and a Windows per-user installer. Student notes, settings, and credentials are stored separately from the app.

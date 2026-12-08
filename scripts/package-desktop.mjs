@@ -77,20 +77,61 @@ try {
     if (process.arch !== "x64")
       throw new Error("Build the Windows installer on x64.");
     await copyFile("desktop/AppIcon.ico", join(desktop, "AppIcon.ico"));
-    await writeFile(
-      join(desktop, "Open Pursuit Study Companion.cmd"),
-      [
-        "@echo off",
-        "setlocal",
-        'set "PURSUIT_BUNDLED=1"',
-        'set "PURSUIT_DASHBOARD_PORT=4783"',
-        'pushd "%~dp0app" || exit /b 1',
-        '"%~dp0app\\node.exe" --import tsx src/start.ts --browser',
-        "if errorlevel 1 pause",
-        "popd",
-        "",
-      ].join("\r\n"),
+    const webviewVersion = "1.0.3537.50";
+    const webviewPackage = join(staging, "webview2.zip");
+    const webviewSdk = join(staging, "webview2");
+    const download = async (url, path) => {
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(120_000),
+      });
+      if (!response.ok)
+        throw new Error(`Download failed (${response.status}): ${url}`);
+      await writeFile(path, new Uint8Array(await response.arrayBuffer()));
+    };
+    await download(
+      `https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/${webviewVersion}/microsoft.web.webview2.${webviewVersion}.nupkg`,
+      webviewPackage,
     );
+    await mkdir(webviewSdk);
+    run("tar.exe", ["-xf", webviewPackage, "-C", webviewSdk]);
+    const webviewAssemblies = ["Core", "WinForms"].map(
+      (name) => `Microsoft.Web.WebView2.${name}.dll`,
+    );
+    for (const dll of webviewAssemblies)
+      await copyFile(
+        join(webviewSdk, "lib", "net462", dll),
+        join(desktop, dll),
+      );
+    await copyFile(
+      join(webviewSdk, "runtimes", "win-x64", "native", "WebView2Loader.dll"),
+      join(desktop, "WebView2Loader.dll"),
+    );
+    await copyFile(
+      join(webviewSdk, "LICENSE.txt"),
+      join(desktop, "WebView2-LICENSE.txt"),
+    );
+    await download(
+      "https://go.microsoft.com/fwlink/p/?linkid=2124703",
+      join(staging, "MicrosoftEdgeWebview2Setup.exe"),
+    );
+    const csc = join(
+      process.env.WINDIR,
+      "Microsoft.NET",
+      "Framework64",
+      "v4.0.30319",
+      "csc.exe",
+    );
+    run(csc, [
+      "/nologo",
+      "/target:winexe",
+      "/platform:x64",
+      ...webviewAssemblies.map((dll) => `/reference:${join(desktop, dll)}`),
+      "/reference:System.Windows.Forms.dll",
+      "/reference:System.Drawing.dll",
+      "/win32icon:desktop/AppIcon.ico",
+      `/out:${join(desktop, name + ".exe")}`,
+      "desktop/WindowsLauncher.cs",
+    ]);
   }
   if (mac) {
     const archive = join(
@@ -110,6 +151,7 @@ try {
       `/O${output}`,
       `/DStudyVersion=${version}`,
       `/DStudyStage=${desktop}`,
+      `/DWebViewSetup=${join(staging, "MicrosoftEdgeWebview2Setup.exe")}`,
       "desktop/windows.iss",
     ]);
   }

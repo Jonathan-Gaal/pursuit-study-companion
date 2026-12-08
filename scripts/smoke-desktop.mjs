@@ -90,12 +90,51 @@ function install() {
       "--strict",
       installed,
     ]);
+    const icon = execFileSync(
+      "/usr/libexec/PlistBuddy",
+      [
+        "-c",
+        "Print :CFBundleIconFile",
+        join(installed, "Contents", "Info.plist"),
+      ],
+      { encoding: "utf8" },
+    ).trim();
+    assert.equal(icon, "AppIcon.icns");
+    assert.ok(existsSync(join(installed, "Contents", "Resources", icon)));
   } else {
     execFileSync(
       resolve("dist", `${stem}-Windows-x64-Setup.exe`),
       ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", `/DIR=${installed}`],
       { stdio: "inherit" },
     );
+    const target = execFileSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "$path = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pursuit Study Companion.lnk'; " +
+          "if (-not (Test-Path -LiteralPath $path)) { throw 'Desktop Start menu shortcut missing' }; " +
+          "(New-Object -ComObject WScript.Shell).CreateShortcut($path).TargetPath",
+      ],
+      { encoding: "utf8" },
+    ).trim();
+    assert.equal(target, join(installed, name + ".exe"));
+    assert.ok(
+      existsSync(target),
+      "Start shortcut must point to the installed launcher",
+    );
+    for (const file of [
+      "Microsoft.Web.WebView2.Core.dll",
+      "Microsoft.Web.WebView2.WinForms.dll",
+      "WebView2Loader.dll",
+      "unins000.exe",
+    ]) {
+      assert.ok(
+        existsSync(join(installed, file)),
+        `Missing installed file: ${file}`,
+      );
+    }
   }
 }
 function uninstall() {
