@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -119,10 +119,13 @@ function install() {
       ],
       { encoding: "utf8" },
     ).trim();
-    assert.equal(target, join(installed, name + ".exe"));
     assert.ok(
       existsSync(target),
       "Start shortcut must point to the installed launcher",
+    );
+    assert.equal(
+      realpathSync.native(target).toLowerCase(),
+      realpathSync.native(join(installed, name + ".exe")).toLowerCase(),
     );
     for (const file of [
       "Microsoft.Web.WebView2.Core.dll",
