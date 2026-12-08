@@ -19,10 +19,11 @@ jobs:
       - run: npm run release:check
       - run: npm run dashboard:build
       - run: npm run desktop:package
-      - run: node scripts/smoke-desktop.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: study-companion-windows-desktop-window
           path: dist/*-Windows-x64-Setup.exe
           compression-level: 0
           if-no-files-found: error
+      - run: node scripts/smoke-desktop.mjs
+        timeout-minutes: 6

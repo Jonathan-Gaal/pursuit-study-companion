@@ -105,7 +105,7 @@ function install() {
     execFileSync(
       resolve("dist", `${stem}-Windows-x64-Setup.exe`),
       ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", `/DIR=${installed}`],
-      { stdio: "inherit" },
+      { stdio: "inherit", timeout: 120_000 },
     );
     const target = execFileSync(
       "powershell.exe",
@@ -147,12 +147,13 @@ function uninstall() {
     execFileSync(
       uninstaller,
       ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
-      { stdio: "inherit" },
+      { stdio: "inherit", timeout: 120_000 },
     );
   }
 }
 
 try {
+  console.log("Installing the packaged app…");
   install();
   for (const path of [".env", "state", "study-notes", ".runtime"]) {
     assert.ok(
@@ -160,6 +161,7 @@ try {
       `Unexpected packaged data: ${path}`,
     );
   }
+  console.log("Starting the packaged server…");
   await start();
   const html = await (await fetch(url)).text();
   const script = html.match(/src="(\/_next\/static\/[^"]+\.js)"/)?.[1];
@@ -181,6 +183,7 @@ try {
       (await notes()).some((note) => note.endsWith(".md"))
     );
   });
+  console.log("Reinstalling and checking saved notes…");
   await stop();
   if (mac) await uninstall();
   install();
