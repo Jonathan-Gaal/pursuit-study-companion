@@ -128,9 +128,9 @@ try {
       ...webviewAssemblies.map((dll) => `/reference:${join(desktop, dll)}`),
       "/reference:System.Windows.Forms.dll",
       "/reference:System.Drawing.dll",
-      "/win32icon:desktop/AppIcon.ico",
+      `/win32icon:${resolve("desktop", "AppIcon.ico")}`,
       `/out:${join(desktop, name + ".exe")}`,
-      "desktop/WindowsLauncher.cs",
+      resolve("desktop", "WindowsLauncher.cs"),
     ]);
   }
   if (mac) {
